@@ -69,7 +69,7 @@ jobs:
         if: env.ACT != 'true'
         with:
           path: ~/.composer/cache
-          key: composer-${{ matrix.php-version }}-${{ hashFiles('**/composer.lock') }}
+          key: composer-${{ matrix.php-version }}-${{ hashFiles('**/composer.json') }}
 
       - name: Setup PHP
         if: env.ACT != 'true'
