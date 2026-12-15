@@ -3,54 +3,115 @@ name: CI
 on:
   push:
     branches:
-      - '3.x'
+      - "3.x"
   pull_request:
     branches:
-      - '*'
+      - "*"
   workflow_dispatch:
 
 permissions:
-  contents: read # to fetch code (actions/checkout)
+  contents: read
 
 jobs:
   testsuite:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.3', '8.5']
+        include:
+          - php-version: "8.3"
+            db-type: "mariadb"
+            dependencies: "lowest"
+
+          - php-version: "8.3"
+            db-type: "pgsql"
+            dependencies: "highest"
+
+          - php-version: "8.5"
+            db-type: "mariadb"
+            dependencies: "highest"
+
+          - php-version: "8.5"
+            db-type: "pgsql"
+            dependencies: "highest"
 
     steps:
-    - uses: actions/checkout@v4
+      - name: Setup MariaDB
+        if: matrix.db-type == 'mariadb'
+        run: |
+          docker run -d --name=mariadb \
+            -e MARIADB_ROOT_PASSWORD=root \
+            -e MARIADB_DATABASE=app \
+            -p 3306:3306 \
+            --health-cmd="mariadb-admin ping -h 127.0.0.1 -proot || exit 1" \
+            --health-interval=10s \
+            --health-timeout=5s \
+            --health-retries=10 \
+            mariadb:11.8
 
-    - name: Setup PHP
-      uses: shivammathur/setup-php@v2
-      with:
-        php-version: ${{ matrix.php-version }}
-        extensions: mbstring, intl
-        ini-values: zend.assertions = 1
-        coverage: pcov
+          echo "Waiting for MariaDB to be ready..."
+          for i in {1..60}; do
+            if docker exec mariadb mariadb-admin ping -h 127.0.0.1 -proot >/dev/null 2>&1; then
+              echo "MariaDB is responding."
+              break
+            fi
 
-    - name: Composer install
-      uses: ramsey/composer-install@v3
-      with:
-        dependency-versions: ${{ matrix.dependencies }}
-        composer-options: "${{ matrix.composer-options }}"
+            sleep 2
+          done
 
-    - name: Run PHPUnit
-      env:
-        XDEBUG_MODE: coverage
-      run: |
-        if [[ '${{ matrix.php-version }}' == '8.3' ]]; then
-          export CODECOVERAGE=1
-          vendor/bin/phpunit --display-warnings --display-incomplete --coverage-clover=coverage.xml
-        else
-          vendor/bin/phpunit --display-phpunit-deprecations --display-deprecations --display-warnings
-        fi
+      - name: Setup PostgreSQL with PostGIS
+        if: matrix.db-type == 'pgsql'
+        run: docker run --rm --name=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=app -p 5432:5432 -d postgis/postgis:17-3.6
 
-    - name: Submit code coverage
-      if: matrix.php-version == '8.3'
-      uses: codecov/codecov-action@v5
-      with:
-        files: coverage.xml
-        token: ${{ secrets.CODECOV_TOKEN }}
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache@v4
+        if: env.ACT != 'true'
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ matrix.php-version }}-${{ hashFiles('**/composer.lock') }}
+
+      - name: Setup PHP
+        if: env.ACT != 'true'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: mbstring, intl, pdo_sqlite
+          ini-values: zend.assertions=1
+          coverage: pcov
+
+      - name: Composer install
+        uses: ramsey/composer-install@v3
+        with:
+          dependency-versions: ${{ matrix.dependencies }}
+          composer-options: "${{ matrix.composer-options }}"
+
+      - name: Run PHPUnit
+        env:
+          XDEBUG_MODE: coverage
+        run: |
+          if [[ ${{ matrix.db-type }} == 'sqlite' ]]; then export DB_URL='sqlite:///:memory:'; fi
+          if [[ ${{ matrix.db-type }} == 'mariadb' ]]; then export DB_URL='mysql://root:root@127.0.0.1/app'; fi
+          if [[ ${{ matrix.db-type }} == 'pgsql' ]]; then export DB_URL='postgres://postgres:postgres@127.0.0.1/postgres'; fi
+
+          if [[ '${{ matrix.php-version }}' == '8.3' ]]; then
+            export CODECOVERAGE=1
+            vendor/bin/phpunit --display-warnings --display-incomplete --coverage-clover=coverage.xml
+          else
+            vendor/bin/phpunit --display-phpunit-deprecations --display-deprecations --display-warnings
+          fi
+
+      - name: Cleanup MariaDB
+        if: always() && matrix.db-type == 'mariadb'
+        run: docker rm -f mariadb || true
+
+      - name: Cleanup postgres
+        if: always() && matrix.db-type == 'pgsql'
+        run: docker rm -f postgres || true
+
+      - name: Submit code coverage
+        if: matrix.php-version == '8.3' && env.ACT != 'true'
+        uses: codecov/codecov-action@v5
+        with:
+          files: coverage.xml
+          token: ${{ secrets.CODECOV_TOKEN }}

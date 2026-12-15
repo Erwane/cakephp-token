@@ -6,6 +6,7 @@
 declare(strict_types=1);
 
 use Migrations\BaseMigration;
+use Migrations\Db\Adapter\MysqlAdapter;
 
 /**
  * Class BinaryId
@@ -21,8 +22,11 @@ class IdLength extends BaseMigration
     {
         $table = $this->table('token_tokens');
 
-        $table
-            ->changeColumn('id', 'string', ['limit' => 32, 'collation' => 'utf8_bin'])
-            ->save();
+        if ($this->getAdapter()->getAdapterType() === 'mysql') {
+            $table->changeColumn('id', 'string', ['limit' => 32, 'collation' => 'utf8_bin']);
+        } else {
+            $table->changeColumn('id', 'string', ['limit' => 32]);
+        }
+        $table->save();
     }
 }

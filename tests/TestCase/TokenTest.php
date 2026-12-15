@@ -51,8 +51,9 @@ class TokenTest extends TestCase
 
     public function testGenerate()
     {
-        // no data at all
+        // Default
         $id = Token::generate();
+        $this->assertEquals(16, strlen($id));
         $token = Token::get($id);
         $this->assertSame($token->expire->toDateString(), date('Y-m-d', strtotime('now + 1 day')));
         $this->assertEmpty($token->content);
@@ -62,7 +63,8 @@ class TokenTest extends TestCase
             'model' => 'Users',
             'model_id' => 1,
             'type' => 'accountValidation',
-        ]);
+        ], null, 32);
+        $this->assertEquals(32, strlen($id));
         $token = Token::get($id);
         $this->assertCount(3, $token->content);
         $this->assertArrayHasKey('model', $token->content);
