@@ -22,8 +22,8 @@ use Cake\ORM\Entity;
  *
  * @property string id
  * @property array content
- * @property \Cake\I18n\FrozenTime expire
- * @property \Cake\I18n\FrozenTime created
+ * @property \Cake\I18n\DateTime expire
+ * @property \Cake\I18n\DateTime created
  */
 class Token extends Entity
 {

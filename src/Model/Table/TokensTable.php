@@ -17,7 +17,6 @@ namespace Token\Model\Table;
 
 use Cake\Chronos\Chronos;
 use Cake\Database\Schema\TableSchemaInterface;
-use Cake\I18n\FrozenTime;
 use Cake\ORM\Table;
 use Cake\Utility\Security;
 use DateTimeInterface;
@@ -132,6 +131,6 @@ class TokensTable extends Table
      */
     protected function _cleanExpired(): void
     {
-        $this->deleteAll(['expire <' => FrozenTime::now()]);
+        $this->deleteAll(['expire <' => Chronos::now()]);
     }
 }
