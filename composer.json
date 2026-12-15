@@ -41,12 +41,13 @@
         }
     },
     "scripts": {
-        "cscheck": "vendor/bin/phpcs -p src/ tests/",
-        "csfix": "vendor/bin/phpcbf -p src/ tests/"
+        "cscheck": "@php vendor/bin/phpcs -p src/ tests/",
+        "csfix": "@php vendor/bin/phpcbf -p src/ tests/"
     },
     "minimum-stability": "stable",
     "prefer-stable": true,
     "config": {
+        "sort-packages": true,
         "allow-plugins": {
             "dealerdirect/phpcodesniffer-composer-installer": true,
             "phpro/grumphp": true

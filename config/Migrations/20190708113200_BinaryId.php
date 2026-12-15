@@ -21,8 +21,11 @@ class BinaryId extends BaseMigration
     {
         $table = $this->table('token_tokens');
 
-        $table
-            ->changeColumn('id', 'string', ['limit' => 8, 'collation' => 'utf8_bin'])
-            ->save();
+        if ($this->getAdapter()->getAdapterType() === 'mysql') {
+            $table->changeColumn('id', 'string', ['limit' => 8, 'collation' => 'utf8_bin']);
+        } else {
+            $table->changeColumn('id', 'string', ['limit' => 8]);
+        }
+        $table->save();
     }
 }
