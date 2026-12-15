@@ -59,9 +59,9 @@ jobs:
             sleep 2
           done
 
-      - name: Setup PostgreSQL with PostGIS
+      - name: Setup PostgreSQL
         if: matrix.db-type == 'pgsql'
-        run: docker run --rm --name=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=app -p 5432:5432 -d postgis/postgis:17-3.6
+        run: docker run --rm --name=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=app -p 5432:5432 -d postgres:17-alpine
 
       - uses: actions/checkout@v7
 
